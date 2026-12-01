@@ -44,13 +44,16 @@ import {
   ShoppingBag,
   User,
   RefreshCw,
-  Award
+  Award,
+  RotateCcw,
+  Lock,
+  Check
 } from 'lucide-react';
 
 // ============================================================================
-// 1. Firebase 초기화 및 실제 going-on-1f38d 프로젝트 설정
+// 1. Firebase 초기화 및 플랫폼 전역 상수 설정 (going-on-1f38d)
 // ============================================================================
-const firebaseConfig = {
+const DEFAULT_FIREBASE_CONFIG = {
   apiKey: "AIzaSyB0Dl9VfOpIKG5DoDnDUY5RmzyTD0cEi5Y",
   authDomain: "going-on-1f38d.firebaseapp.com",
   projectId: "going-on-1f38d",
@@ -60,69 +63,124 @@ const firebaseConfig = {
   measurementId: "G-SBBC1ZJ2HJ"
 };
 
+const firebaseConfig =
+  typeof __firebase_config !== 'undefined' && __firebase_config
+    ? JSON.parse(__firebase_config)
+    : DEFAULT_FIREBASE_CONFIG;
+
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
-const appId = 'going-on-1f38d';
+const appId =
+  typeof __app_id !== 'undefined' && __app_id ? __app_id : 'going-on-1f38d';
 
 const ADMIN_EMAIL = 'lendmarketkor@gmail.com';
+const ESTIMATE_STORAGE_KEY = 'goingon_direct_estimate_draft_v1';
+
+const DEFAULT_ESTIMATE_DRAFT = {
+  activeStep: 1,
+  maxUnlockedStep: 1,
+  channelTab: '바이크 전용',
+  bikeId: 'seed-1',
+  settingToggles: {
+    commute: true,
+    deliveryPro: true,
+    evBattery: false,
+    expressShip: true
+  },
+  quickTag: '배달프로',
+  months: 24,
+  depositRate: 0,
+  maintLevel: '기본 정비',
+  insuranceType: '배달용'
+};
 
 // ============================================================================
-// 2. GOING ON 확정 로고 & 파비콘 SVG 시스템
+// 2. GOING ON 확정 로고 & 파비콘 SVG 시스템 (첨부 이미지 정밀 반영)
 // ============================================================================
 const GoingOnLogo = ({ size = 'md', symbolOnly = false }) => {
   const heightMap = {
-    xs: 15,
-    sm: 20,
-    md: 24,
-    lg: 30
+    xs: 16,
+    sm: 22,
+    md: 26,
+    lg: 32
   };
-  const h = heightMap[size] || 22;
-  const gradId = `goingon-grad-${size}-${symbolOnly ? 'sym' : 'full'}`;
+  const h = heightMap[size] || 24;
+  const uid = `${size}-${symbolOnly ? 'sym' : 'full'}`;
 
   return (
-    <div className="inline-flex items-center gap-2 select-none">
+    <div className="inline-flex items-center gap-2.5 select-none">
+      {/* 첨부된 이미지와 동일한 입체 그라데이션 GO 무한대 리본 심볼 */}
       <svg
         height={h}
-        viewBox="0 0 116 56"
+        viewBox="0 0 116 58"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        className="shrink-0"
+        className="shrink-0 drop-shadow-[0_2px_10px_rgba(59,130,246,0.28)]"
       >
         <defs>
-          <linearGradient id={gradId} x1="0%" y1="50%" x2="100%" y2="50%">
-            <stop offset="0%" stopColor="#8B5CF6" />
-            <stop offset="48%" stopColor="#3B82F6" />
-            <stop offset="100%" stopColor="#00E5FF" />
+          <linearGradient id={`go-main-${uid}`} x1="6" y1="29" x2="110" y2="29" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#8B3DFF" />
+            <stop offset="38%" stopColor="#635BFF" />
+            <stop offset="68%" stopColor="#26A6FF" />
+            <stop offset="100%" stopColor="#1EE8FF" />
+          </linearGradient>
+          <linearGradient id={`go-cross-${uid}`} x1="42" y1="16" x2="72" y2="42" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#2E1065" stopOpacity="0.55" />
+            <stop offset="50%" stopColor="#1E3A8A" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#00E5FF" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id={`go-bar-${uid}`} x1="26" y1="29" x2="50" y2="29" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#5B21B6" />
+            <stop offset="100%" stopColor="#3B82F6" />
           </linearGradient>
         </defs>
+
+        {/* G 내부 가로획 (뒤쪽 레이어 입체감) */}
         <path
-          d="M44 15.5C40.2 11.4 34.8 9 28.5 9C16.6 9 7 18.2 7 29.5C7 40.8 16.6 50 28.5 50C36.8 50 43.2 45.6 48.2 39.2L65.8 17.8C70.8 11.8 77.2 9 85.5 9C97.4 9 107 18.2 107 29.5C107 40.8 97.4 50 85.5 50C77.2 50 70.6 46.2 65.8 40.2"
-          stroke={`url(#${gradId})`}
-          strokeWidth="11.5"
+          d="M28 29H47"
+          stroke={`url(#go-bar-${uid})`}
+          strokeWidth="11"
+          strokeLinecap="round"
+        />
+
+        {/* 뒤로 넘어가는 대각선 리본 (우상단 -> 좌하단 교차) */}
+        <path
+          d="M68 15L46 43"
+          stroke={`url(#go-main-${uid})`}
+          strokeWidth="11"
+          strokeLinecap="round"
+        />
+        {/* 교차 음영 */}
+        <path
+          d="M63 21L51 37"
+          stroke={`url(#go-cross-${uid})`}
+          strokeWidth="11"
+          strokeLinecap="round"
+        />
+
+        {/* 메인 연속 루프: 좌측 G 오픈 루프 -> 중앙 대각선 브릿지 -> 우측 O 폐곡선 루프 */}
+        <path
+          d="M45 15.5C41.2 11.4 35.6 9 29 9C16.8 9 7 18.2 7 29.5C7 40.8 16.8 50 29 50C36.8 50 42.6 46.4 47.4 40.8L67.6 17.2C72.4 11.6 78.2 9 86 9C98.2 9 108 18.2 108 29.5C108 40.8 98.2 50 86 50C78.2 50 72.2 46.4 67.4 40.6"
+          stroke={`url(#go-main-${uid})`}
+          strokeWidth="11"
           strokeLinecap="round"
           strokeLinejoin="round"
-        />
-        <path
-          d="M28 29.5H43.5"
-          stroke={`url(#${gradId})`}
-          strokeWidth="11.5"
-          strokeLinecap="round"
         />
       </svg>
 
       {!symbolOnly && (
         <span
-          className="font-black tracking-[0.06em] uppercase bg-clip-text text-transparent bg-gradient-to-r from-[#8B5CF6] via-[#3B82F6] to-[#00E5FF] leading-none"
+          className="font-black tracking-[0.05em] uppercase bg-clip-text text-transparent bg-gradient-to-r from-[#8B3DFF] via-[#4F75FF] to-[#1EE8FF] leading-none"
           style={{
             fontSize:
               size === 'xs'
-                ? '0.78rem'
+                ? '0.82rem'
                 : size === 'sm'
-                  ? '0.96rem'
+                  ? '1.02rem'
                   : size === 'lg'
-                    ? '1.3rem'
-                    : '1.1rem',
+                    ? '1.38rem'
+                    : '1.15rem',
             fontFamily: "'Orbitron', 'Pretendard', sans-serif"
           }}
         >
@@ -137,18 +195,19 @@ const injectFavicon = () => {
   if (typeof document === 'undefined') return;
   const svgFavicon = `
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-      <rect width="64" height="64" rx="16" fill="#11131A"/>
+      <rect width="64" height="64" rx="16" fill="#0D1017"/>
       <defs>
         <linearGradient id="favGrad" x1="0%" y1="50%" x2="100%" y2="50%">
-          <stop offset="0%" stop-color="#8B5CF6"/>
+          <stop offset="0%" stop-color="#8B3DFF"/>
           <stop offset="50%" stop-color="#3B82F6"/>
-          <stop offset="100%" stop-color="#00E5FF"/>
+          <stop offset="100%" stop-color="#1EE8FF"/>
         </linearGradient>
       </defs>
       <g transform="translate(6, 17) scale(0.45)">
-        <path d="M44 15.5C40.2 11.4 34.8 9 28.5 9C16.6 9 7 18.2 7 29.5C7 40.8 16.6 50 28.5 50C36.8 50 43.2 45.6 48.2 39.2L65.8 17.8C70.8 11.8 77.2 9 85.5 9C97.4 9 107 18.2 107 29.5C107 40.8 97.4 50 85.5 50C77.2 50 70.6 46.2 65.8 40.2"
-          stroke="url(#favGrad)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-        <path d="M28 29.5H43.5" stroke="url(#favGrad)" stroke-width="12" stroke-linecap="round" fill="none"/>
+        <path d="M28 29H47" stroke="#5B21B6" stroke-width="11.5" stroke-linecap="round" fill="none"/>
+        <path d="M68 15L46 43" stroke="url(#favGrad)" stroke-width="11.5" stroke-linecap="round" fill="none"/>
+        <path d="M45 15.5C41.2 11.4 35.6 9 29 9C16.8 9 7 18.2 7 29.5C7 40.8 16.8 50 29 50C36.8 50 42.6 46.4 47.4 40.8L67.6 17.2C72.4 11.6 78.2 9 86 9C98.2 9 108 18.2 108 29.5C108 40.8 98.2 50 86 50C78.2 50 72.2 46.4 67.4 40.6"
+          stroke="url(#favGrad)" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
       </g>
     </svg>
   `.trim();
@@ -361,20 +420,43 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
-  // 다이렉트 견적 STEP 01 ~ 03 상태
-  const [estChannelTab, setEstChannelTab] = useState('바이크 전용');
-  const [estBikeId, setEstBikeId] = useState('seed-1');
-  const [estSettingToggles, setEstSettingToggles] = useState({
-    commute: true,
-    deliveryPro: true,
-    evBattery: false,
-    expressShip: true
-  });
-  const [estQuickTag, setEstQuickTag] = useState('배달프로');
-  const [estMonths, setEstMonths] = useState(24);
-  const [estDepositRate, setEstDepositRate] = useState(0);
-  const [estMaintLevel, setEstMaintLevel] = useState('기본 정비');
-  const [estInsuranceType, setEstInsuranceType] = useState('배달용');
+  // 임시저장 불러오기 헬퍼
+  const loadSavedDraft = () => {
+    if (typeof window === 'undefined') return DEFAULT_ESTIMATE_DRAFT;
+    try {
+      const saved = window.localStorage.getItem(ESTIMATE_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          ...DEFAULT_ESTIMATE_DRAFT,
+          ...parsed,
+          settingToggles: {
+            ...DEFAULT_ESTIMATE_DRAFT.settingToggles,
+            ...(parsed.settingToggles || {})
+          }
+        };
+      }
+    } catch (e) {
+      console.error('Failed to load estimate draft:', e);
+    }
+    return DEFAULT_ESTIMATE_DRAFT;
+  };
+
+  const initialDraft = useMemo(() => loadSavedDraft(), []);
+
+  // 다이렉트 견적 STEP 01 ~ 03 상태 (임시저장 연동 + 순차 단계 잠금)
+  const [activeStep, setActiveStep] = useState(initialDraft.activeStep);
+  const [maxUnlockedStep, setMaxUnlockedStep] = useState(initialDraft.maxUnlockedStep);
+  const [estChannelTab, setEstChannelTab] = useState(initialDraft.channelTab);
+  const [estBikeId, setEstBikeId] = useState(initialDraft.bikeId);
+  const [estSettingToggles, setEstSettingToggles] = useState(initialDraft.settingToggles);
+  const [estQuickTag, setEstQuickTag] = useState(initialDraft.quickTag);
+  const [estMonths, setEstMonths] = useState(initialDraft.months);
+  const [estDepositRate, setEstDepositRate] = useState(initialDraft.depositRate);
+  const [estMaintLevel, setEstMaintLevel] = useState(initialDraft.maintLevel);
+  const [estInsuranceType, setEstInsuranceType] = useState(initialDraft.insuranceType);
+  const [lastSavedAt, setLastSavedAt] = useState('자동 임시저장됨');
+
   const [estApplyModalOpen, setEstApplyModalOpen] = useState(false);
   const [estPhone, setEstPhone] = useState('');
   const [estSubmitted, setEstSubmitted] = useState(false);
@@ -409,9 +491,93 @@ export default function App() {
     injectFavicon();
   }, []);
 
+  // 다이렉트 견적 값 변경 시 자동 임시저장 (초기화 버튼을 누르기 전까지 값 유지)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const payload = {
+        activeStep,
+        maxUnlockedStep,
+        channelTab: estChannelTab,
+        bikeId: estBikeId,
+        settingToggles: estSettingToggles,
+        quickTag: estQuickTag,
+        months: estMonths,
+        depositRate: estDepositRate,
+        maintLevel: estMaintLevel,
+        insuranceType: estInsuranceType
+      };
+      window.localStorage.setItem(ESTIMATE_STORAGE_KEY, JSON.stringify(payload));
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      setLastSavedAt(`임시저장 유지중 (${hh}:${mm})`);
+    } catch (e) {
+      console.error('Save draft error:', e);
+    }
+  }, [
+    activeStep,
+    maxUnlockedStep,
+    estChannelTab,
+    estBikeId,
+    estSettingToggles,
+    estQuickTag,
+    estMonths,
+    estDepositRate,
+    estMaintLevel,
+    estInsuranceType
+  ]);
+
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(''), 3000);
+  };
+
+  // 견적 초기화 핸들러 (명시적으로 초기화 버튼 클릭 시에만 리셋)
+  const handleResetEstimate = () => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(ESTIMATE_STORAGE_KEY);
+    }
+    setActiveStep(1);
+    setMaxUnlockedStep(1);
+    setEstChannelTab(DEFAULT_ESTIMATE_DRAFT.channelTab);
+    setEstBikeId(DEFAULT_ESTIMATE_DRAFT.bikeId);
+    setEstSettingToggles(DEFAULT_ESTIMATE_DRAFT.settingToggles);
+    setEstQuickTag(DEFAULT_ESTIMATE_DRAFT.quickTag);
+    setEstMonths(DEFAULT_ESTIMATE_DRAFT.months);
+    setEstDepositRate(DEFAULT_ESTIMATE_DRAFT.depositRate);
+    setEstMaintLevel(DEFAULT_ESTIMATE_DRAFT.maintLevel);
+    setEstInsuranceType(DEFAULT_ESTIMATE_DRAFT.insuranceType);
+    showToast('견적 선택 내용이 모두 초기화되었습니다. STEP 01부터 다시 시작하세요.');
+  };
+
+  // 단계 탭 클릭 (순서대로만 이동 가능: maxUnlockedStep 이하만 허용)
+  const handleStepTabClick = (targetStep) => {
+    if (targetStep <= maxUnlockedStep) {
+      setActiveStep(targetStep);
+    } else {
+      showToast(`STEP 0${maxUnlockedStep} 설정을 먼저 완료한 후 다음 단계로 이동할 수 있습니다.`);
+    }
+  };
+
+  const handleGoNextStep = () => {
+    if (activeStep === 1) {
+      if (!estBikeId) {
+        showToast('먼저 기종을 선택해 주세요.');
+        return;
+      }
+      setMaxUnlockedStep((prev) => Math.max(prev, 2));
+      setActiveStep(2);
+    } else if (activeStep === 2) {
+      setMaxUnlockedStep((prev) => Math.max(prev, 3));
+      setActiveStep(3);
+    }
+  };
+
+  const handleGoPrevStep = () => {
+    if (activeStep > 1) {
+      setActiveStep(activeStep - 1);
+    }
   };
 
   const navigateTo = (targetRoute) => {
@@ -751,7 +917,7 @@ export default function App() {
     return (
       <div className="min-h-screen bg-[#090A0F] text-white font-sans">
         <header className="sticky top-0 z-40 bg-[#0D0F16]/95 backdrop-blur-xl border-b border-white/10">
-          <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between">
+          <div className="max-w-7xl mx-auto px-4 sm:px-8 h-14 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <button onClick={() => navigateTo('home')} className="cursor-pointer">
                 <GoingOnLogo size="sm" />
@@ -814,7 +980,7 @@ export default function App() {
             </div>
           </main>
         ) : (
-          <main className="max-w-5xl mx-auto px-4 py-6">
+          <main className="max-w-7xl mx-auto px-4 sm:px-8 py-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <div className="lg:col-span-5">
                 <form
@@ -1039,7 +1205,7 @@ export default function App() {
   }
 
   // ==========================================================================
-  // RENDER 2: GOING ON 메인 플랫폼 화면
+  // RENDER 2: GOING ON 메인 플랫폼 화면 (화면 전체 풀-와이드 레이아웃)
   // ==========================================================================
   const safeIdx = heroIndex % rollingBanners.length;
   const activeBanner = rollingBanners[safeIdx] || HERO_BANNERS[0];
@@ -1049,53 +1215,53 @@ export default function App() {
   const nextBanner = rollingBanners[(safeIdx + 1) % rollingBanners.length] || HERO_BANNERS[1];
 
   return (
-    <div className="min-h-screen bg-[#07080C] text-white font-sans pb-24 selection:bg-[#7C3AED] selection:text-white">
-      <div className="max-w-3xl mx-auto bg-[#090A0F] min-h-screen border-x border-white/[0.06] shadow-2xl">
-        {/* 1. 최상단 헤더 */}
-        <header className="sticky top-0 z-40 bg-[#090A0F]/95 backdrop-blur-xl">
-          <div className="px-4 h-14 flex items-center justify-between">
+    <div className="min-h-screen w-full bg-[#090A0F] text-white font-sans pb-24 selection:bg-[#7C3AED] selection:text-white overflow-x-hidden">
+      {/* 1. 최상단 풀-와이드 헤더 */}
+      <header className="sticky top-0 z-40 w-full bg-[#090A0F]/95 backdrop-blur-xl">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 h-14 flex items-center justify-between">
+          <button
+            onClick={() => setDrawerOpen(true)}
+            className="p-1.5 text-gray-200 hover:text-[#00E5FF] transition cursor-pointer"
+            aria-label="전체 메뉴"
+          >
+            <Menu className="w-5 h-5" />
+          </button>
+
+          <button
+            onClick={() => {
+              setTopNavTab('홈');
+              setBottomNavTab('홈');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="cursor-pointer"
+          >
+            <GoingOnLogo size="sm" />
+          </button>
+
+          <div className="flex items-center gap-3">
             <button
-              onClick={() => setDrawerOpen(true)}
+              onClick={() => setSearchOpen(!searchOpen)}
               className="p-1.5 text-gray-200 hover:text-[#00E5FF] transition cursor-pointer"
-              aria-label="전체 메뉴"
+              aria-label="검색"
             >
-              <Menu className="w-5 h-5" />
+              <Search className="w-5 h-5" />
             </button>
-
             <button
-              onClick={() => {
-                setTopNavTab('홈');
-                setBottomNavTab('홈');
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="cursor-pointer"
+              onClick={() =>
+                showToast('실시간 승계 지원금 매물 및 신규 입고 알림이 켜져 있습니다.')
+              }
+              className="relative p-1.5 text-gray-200 hover:text-[#00E5FF] transition cursor-pointer"
+              aria-label="알림"
             >
-              <GoingOnLogo size="sm" />
+              <Bell className="w-5 h-5" />
+              <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#A855F7] ring-2 ring-[#090A0F]" />
             </button>
-
-            <div className="flex items-center gap-2.5">
-              <button
-                onClick={() => setSearchOpen(!searchOpen)}
-                className="p-1.5 text-gray-200 hover:text-[#00E5FF] transition cursor-pointer"
-                aria-label="검색"
-              >
-                <Search className="w-5 h-5" />
-              </button>
-              <button
-                onClick={() =>
-                  showToast('실시간 승계 지원금 매물 및 신규 입고 알림이 켜져 있습니다.')
-                }
-                className="relative p-1.5 text-gray-200 hover:text-[#00E5FF] transition cursor-pointer"
-                aria-label="알림"
-              >
-                <Bell className="w-5 h-5" />
-                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-[#A855F7] ring-2 ring-[#090A0F]" />
-              </button>
-            </div>
           </div>
+        </div>
 
-          {/* 2. 상단 스티키 메인 카테고리 탭 바 */}
-          <nav className="flex items-center justify-between px-4 border-b border-white/10 overflow-x-auto no-scrollbar">
+        {/* 2. 상단 스티키 메인 카테고리 탭 바 */}
+        <nav className="w-full border-b border-white/10">
+          <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 flex items-center justify-around sm:justify-center sm:gap-12 overflow-x-auto no-scrollbar">
             {[
               { id: '홈', target: 'top' },
               { id: '렌탈 상품', target: 'compare-section' },
@@ -1128,16 +1294,18 @@ export default function App() {
                 >
                   {tab.id}
                   {active && (
-                    <span className="absolute bottom-0 left-1 right-1 h-[2.5px] rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#00E5FF]" />
+                    <span className="absolute bottom-0 left-0 right-0 h-[2.5px] rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#00E5FF]" />
                   )}
                 </button>
               );
             })}
-          </nav>
+          </div>
+        </nav>
 
-          {searchOpen && (
-            <div className="px-4 py-2.5 bg-[#0D0F16] border-b border-white/10">
-              <div className="flex items-center bg-[#151823] border border-[#00E5FF]/40 rounded-xl px-3 py-2">
+        {searchOpen && (
+          <div className="w-full bg-[#0D0F16] border-b border-white/10">
+            <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-2.5">
+              <div className="flex items-center bg-[#151823] border border-[#00E5FF]/40 rounded-xl px-3.5 py-2">
                 <Search className="w-4 h-4 text-[#00E5FF] mr-2" />
                 <input
                   type="text"
@@ -1154,128 +1322,136 @@ export default function App() {
                 )}
               </div>
             </div>
-          )}
-        </header>
+          </div>
+        )}
+      </header>
 
-        {/* 3. 메인 상단 피크(Peek)형 신규 상품 자동 롤링 배너 */}
-        <section
-          className="pt-3.5 pb-3 overflow-hidden"
-          onTouchStart={handleBannerTouchStart}
-          onTouchEnd={handleBannerTouchEnd}
-        >
-          <div className="relative flex items-center justify-center gap-2.5 px-2 sm:px-4">
-            <div
-              onClick={() =>
-                setHeroIndex((prev) => (prev - 1 + rollingBanners.length) % rollingBanners.length)
-              }
-              className="hidden sm:block w-14 h-44 rounded-2xl overflow-hidden relative opacity-45 hover:opacity-75 transition cursor-pointer shrink-0 border border-white/10"
-            >
-              <img
-                src={prevBanner.image}
-                alt="이전 배너"
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#7C3AED]/50 to-black/60" />
+      {/* 3. 메인 상단 풀-와이드 피크(Peek)형 신규 상품 자동 롤링 배너 */}
+      <section
+        className="w-full pt-4 pb-3 overflow-hidden"
+        onTouchStart={handleBannerTouchStart}
+        onTouchEnd={handleBannerTouchEnd}
+      >
+        <div className="w-full max-w-[1440px] mx-auto flex items-center justify-center gap-3 px-2 sm:px-6">
+          {/* 좌측 미리보기 피크 카드 */}
+          <div
+            onClick={() =>
+              setHeroIndex((prev) => (prev - 1 + rollingBanners.length) % rollingBanners.length)
+            }
+            className="hidden md:block w-24 lg:w-36 h-48 lg:h-56 rounded-2xl overflow-hidden relative opacity-45 hover:opacity-75 transition cursor-pointer shrink-0 border border-white/10"
+          >
+            <img
+              src={prevBanner.image}
+              alt="이전 배너"
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#7C3AED]/55 to-black/65" />
+          </div>
+
+          {/* 중앙 메인 히어로 배너 */}
+          <div
+            onClick={() => {
+              const target = displayProducts.find((p) => p.id === activeBanner.productId);
+              if (target) setEstBikeId(target.id);
+              document
+                .getElementById('estimate-section')
+                ?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="relative flex-1 h-48 sm:h-56 lg:h-64 rounded-2xl overflow-hidden border border-white/15 shadow-2xl cursor-pointer group"
+          >
+            <img
+              src={activeBanner.image}
+              alt={activeBanner.title}
+              className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#3B0764]/80 via-[#090A0F]/65 to-[#083344]/75" />
+
+            <div className="absolute top-3.5 left-4 right-4 z-10 flex items-center justify-between">
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-[#7C3AED] text-white shadow">
+                {activeBanner.badgeLeft} {safeIdx + 1}/{rollingBanners.length}
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-black bg-black/70 border border-white/20 text-white">
+                {activeBanner.badgeRight}
+              </span>
             </div>
 
-            <div
-              onClick={() => {
-                const target = displayProducts.find((p) => p.id === activeBanner.productId);
-                if (target) setEstBikeId(target.id);
-                document
-                  .getElementById('estimate-section')
-                  ?.scrollIntoView({ behavior: 'smooth' });
+            <div className="relative z-10 h-full flex flex-col items-center justify-center text-center px-8 pt-3">
+              <div className="mb-1.5 opacity-95 scale-90">
+                <GoingOnLogo size="xs" />
+              </div>
+              <p className="text-xs sm:text-sm font-semibold text-gray-200 mb-1">
+                {activeBanner.topSub}
+              </p>
+              <h2 className="text-xl sm:text-3xl font-black text-white leading-tight whitespace-pre-line drop-shadow">
+                {activeBanner.title}
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setHeroIndex(
+                  (prev) => (prev - 1 + rollingBanners.length) % rollingBanners.length
+                );
               }}
-              className="relative flex-1 max-w-2xl h-44 sm:h-52 rounded-2xl overflow-hidden border border-white/15 shadow-2xl cursor-pointer group"
+              className="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/45 text-white/80 hover:text-white flex items-center justify-center cursor-pointer"
+              aria-label="이전"
             >
-              <img
-                src={activeBanner.image}
-                alt={activeBanner.title}
-                className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-              />
-              <div className="absolute inset-0 bg-gradient-to-r from-[#3B0764]/80 via-[#090A0F]/65 to-[#083344]/75" />
-
-              <div className="absolute top-3 left-3.5 right-3.5 z-10 flex items-center justify-between">
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#7C3AED] text-white shadow">
-                  {activeBanner.badgeLeft} {safeIdx + 1}/{rollingBanners.length}
-                </span>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-black/70 border border-white/20 text-white">
-                  {activeBanner.badgeRight}
-                </span>
-              </div>
-
-              <div className="relative z-10 h-full flex flex-col items-center justify-center text-center px-6 pt-3">
-                <div className="mb-1 opacity-95 scale-75 sm:scale-90">
-                  <GoingOnLogo size="xs" />
-                </div>
-                <p className="text-[11px] sm:text-xs font-semibold text-gray-200 mb-1">
-                  {activeBanner.topSub}
-                </p>
-                <h2 className="text-lg sm:text-2xl font-black text-white leading-tight whitespace-pre-line drop-shadow">
-                  {activeBanner.title}
-                </h2>
-              </div>
-
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setHeroIndex(
-                    (prev) => (prev - 1 + rollingBanners.length) % rollingBanners.length
-                  );
-                }}
-                className="absolute left-2 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-black/45 text-white/80 hover:text-white flex items-center justify-center cursor-pointer"
-                aria-label="이전"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setHeroIndex((prev) => (prev + 1) % rollingBanners.length);
-                }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-black/45 text-white/80 hover:text-white flex items-center justify-center cursor-pointer"
-                aria-label="다음"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-
-              <div
-                onClick={(e) => e.stopPropagation()}
-                className="absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5"
-              >
-                {rollingBanners.map((b, i) => (
-                  <button
-                    key={b.id}
-                    onClick={() => setHeroIndex(i)}
-                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                      i === safeIdx ? 'w-4 bg-[#00E5FF]' : 'w-1.5 bg-white/40'
-                    }`}
-                    aria-label={`배너 ${i + 1}`}
-                  />
-                ))}
-              </div>
-            </div>
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setHeroIndex((prev) => (prev + 1) % rollingBanners.length);
+              }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-full bg-black/45 text-white/80 hover:text-white flex items-center justify-center cursor-pointer"
+              aria-label="다음"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
 
             <div
-              onClick={() => setHeroIndex((prev) => (prev + 1) % rollingBanners.length)}
-              className="hidden sm:block w-14 h-44 rounded-2xl overflow-hidden relative opacity-45 hover:opacity-75 transition cursor-pointer shrink-0 border border-white/10"
+              onClick={(e) => e.stopPropagation()}
+              className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5"
             >
-              <img
-                src={nextBanner.image}
-                alt="다음 배너"
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-l from-[#EC4899]/40 to-black/60" />
+              {rollingBanners.map((b, i) => (
+                <button
+                  key={b.id}
+                  onClick={() => setHeroIndex(i)}
+                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                    i === safeIdx ? 'w-5 bg-[#00E5FF]' : 'w-1.5 bg-white/40'
+                  }`}
+                  aria-label={`배너 ${i + 1}`}
+                />
+              ))}
             </div>
           </div>
-        </section>
 
-        {/* 4. 다이렉트 견적 · 5분 완성 · 내 조건대로 타고 자유롭게 승계 ⚡ */}
-        <section id="estimate-section" className="px-3 sm:px-4 pt-3 pb-4">
-          <div className="text-center mb-3">
-            <h1 className="text-sm sm:text-lg font-black tracking-tight text-white flex items-center justify-center gap-1.5">
+          {/* 우측 미리보기 피크 카드 */}
+          <div
+            onClick={() => setHeroIndex((prev) => (prev + 1) % rollingBanners.length)}
+            className="hidden md:block w-24 lg:w-36 h-48 lg:h-56 rounded-2xl overflow-hidden relative opacity-45 hover:opacity-75 transition cursor-pointer shrink-0 border border-white/10"
+          >
+            <img
+              src={nextBanner.image}
+              alt="다음 배너"
+              className="w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-l from-[#EC4899]/45 to-black/65" />
+          </div>
+        </div>
+      </section>
+
+      {/* ====================================================================== */}
+      {/* 4. 두 번째 섹션: 순차적 탭 메뉴형 다이렉트 견적 (임시저장 + 초기화 지원) */}
+      {/* ====================================================================== */}
+      <section id="estimate-section" className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 pt-4 pb-6">
+        {/* 섹션 타이틀 + 임시저장 상태 & 초기화 버튼 */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+          <div className="text-center sm:text-left">
+            <h1 className="text-base sm:text-xl font-black tracking-tight text-white flex flex-wrap items-center justify-center sm:justify-start gap-1.5">
               <span>다이렉트 견적</span>
               <span className="text-gray-500">·</span>
               <span className="text-[#00E5FF]">5분 완성</span>
@@ -1284,33 +1460,119 @@ export default function App() {
             </h1>
           </div>
 
-          <div className="grid grid-cols-3 items-center text-center mb-2.5 px-1">
-            <div>
-              <span className="block text-[10px] font-black text-[#A855F7]">STEP 01</span>
-              <span className="text-xs sm:text-sm font-extrabold text-white">기종 선택</span>
-              <div className="h-[2px] mt-1.5 mx-2 rounded-full bg-gradient-to-r from-[#7C3AED] to-[#3B82F6]" />
-            </div>
-            <div>
-              <span className="block text-[10px] font-black text-[#38BDF8]">STEP 02</span>
-              <span className="text-xs sm:text-sm font-extrabold text-white">
-                주행 & 장비 세팅 선택
-              </span>
-              <div className="h-[2px] mt-1.5 mx-2 rounded-full bg-gradient-to-r from-[#3B82F6] to-[#00E5FF]" />
-            </div>
-            <div>
-              <span className="block text-[10px] font-black text-[#00E5FF]">STEP 03</span>
-              <span className="text-xs sm:text-sm font-extrabold text-white">
-                계약 조건 및 정비 선택
-              </span>
-              <div className="h-[2px] mt-1.5 mx-2 rounded-full bg-[#00E5FF]" />
-            </div>
+          {/* 자동 임시저장 배지 + 초기화 버튼 */}
+          <div className="flex items-center justify-center sm:justify-end gap-2">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/[0.04] border border-white/10 text-[11px] text-gray-300">
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#00E5FF]" />
+              {lastSavedAt}
+            </span>
+            <button
+              type="button"
+              onClick={handleResetEstimate}
+              className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/[0.06] hover:bg-red-500/20 border border-white/15 hover:border-red-500/40 text-xs font-bold text-gray-200 hover:text-red-300 transition cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              초기화
+            </button>
           </div>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
-            {/* STEP 01 */}
-            <div className="bg-[#11131B] border border-white/12 rounded-2xl p-3 flex flex-col justify-between">
-              <div>
-                <div className="grid grid-cols-2 bg-[#090A0F] rounded-lg p-0.5 mb-2.5 border border-white/10">
+        {/* STEP 01 / STEP 02 / STEP 03 탭 네비게이션 바 (순서대로 잠금 해제) */}
+        <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-4">
+          {[
+            {
+              step: 1,
+              code: 'STEP 01',
+              title: '기종 선택',
+              summary: selectedBikeObj?.title.replace(/\(.*?\)/g, '').trim()
+            },
+            {
+              step: 2,
+              code: 'STEP 02',
+              title: '주행 & 장비 세팅 선택',
+              summary: estQuickTag
+            },
+            {
+              step: 3,
+              code: 'STEP 03',
+              title: '계약 조건 및 정비 선택',
+              summary: `${estMonths}개월 · 보증금 ${estDepositRate}%`
+            }
+          ].map((tab) => {
+            const isCurrent = activeStep === tab.step;
+            const isUnlocked = tab.step <= maxUnlockedStep;
+            const isCompleted = tab.step < maxUnlockedStep;
+
+            return (
+              <button
+                key={tab.step}
+                type="button"
+                onClick={() => handleStepTabClick(tab.step)}
+                className={`relative rounded-2xl p-3 sm:p-4 text-center transition border cursor-pointer flex flex-col items-center justify-center ${
+                  isCurrent
+                    ? 'bg-[#141824] border-[#00E5FF] shadow-[0_0_20px_rgba(0,229,255,0.18)]'
+                    : isUnlocked
+                      ? 'bg-[#10121A] border-white/20 hover:border-white/40'
+                      : 'bg-[#0C0E14] border-white/5 opacity-55 cursor-not-allowed'
+                }`}
+              >
+                <div className="flex items-center justify-center gap-1.5 mb-0.5">
+                  {!isUnlocked ? (
+                    <Lock className="w-3 h-3 text-gray-500" />
+                  ) : isCompleted ? (
+                    <Check className="w-3.5 h-3.5 text-[#00E5FF]" />
+                  ) : null}
+                  <span
+                    className={`text-[10px] sm:text-xs font-black ${
+                      tab.step === 1
+                        ? 'text-[#A855F7]'
+                        : tab.step === 2
+                          ? 'text-[#38BDF8]'
+                          : 'text-[#00E5FF]'
+                    }`}
+                  >
+                    {tab.code}
+                  </span>
+                </div>
+
+                <span className="text-xs sm:text-base font-extrabold text-white">
+                  {tab.title}
+                </span>
+
+                {/* 선택된 임시저장 값 미니 요약 표시 */}
+                <span className="mt-1 text-[10px] sm:text-xs text-gray-400 truncate max-w-full">
+                  {isUnlocked ? tab.summary : '이전 단계 완료 후 열림'}
+                </span>
+
+                {/* 하단 그라데이션 바 */}
+                <div
+                  className={`h-[3px] w-full mt-2.5 rounded-full transition-opacity ${
+                    isCurrent
+                      ? 'bg-gradient-to-r from-[#7C3AED] via-[#3B82F6] to-[#00E5FF] opacity-100'
+                      : isUnlocked
+                        ? 'bg-white/20 opacity-60'
+                        : 'bg-white/5 opacity-30'
+                  }`}
+                />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 선택된 탭에 따른 단일 단계 집중 패널 (복잡하지 않게 한 단계씩 표시) */}
+        <div className="bg-[#11131B] border border-white/12 rounded-3xl p-4 sm:p-6 shadow-xl">
+          {/* -------------------- STEP 01: 기종 선택 -------------------- */}
+          {activeStep === 1 && (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-white/10">
+                <div>
+                  <span className="text-xs font-black text-[#A855F7]">STEP 01 / 03</span>
+                  <h3 className="text-base sm:text-lg font-extrabold text-white">
+                    원하시는 모빌리티 기종을 선택해 주세요
+                  </h3>
+                </div>
+
+                <div className="inline-flex bg-[#090A0F] rounded-xl p-1 border border-white/10 self-start">
                   {['바이크 전용', '승용차 전용'].map((ch) => (
                     <button
                       key={ch}
@@ -1322,7 +1584,7 @@ export default function App() {
                           setEstChannelTab(ch);
                         }
                       }}
-                      className={`py-1 rounded-md text-[10px] font-extrabold transition cursor-pointer ${
+                      className={`px-3.5 py-1.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
                         estChannelTab === ch
                           ? 'bg-[#1D2130] text-white'
                           : 'text-gray-500 hover:text-gray-300'
@@ -1332,61 +1594,112 @@ export default function App() {
                     </button>
                   ))}
                 </div>
-
-                <div className="grid grid-cols-2 gap-1.5 mb-2.5">
-                  {step1Bikes.map((bike) => {
-                    const active = selectedBikeObj?.id === bike.id;
-                    return (
-                      <button
-                        key={bike.id}
-                        type="button"
-                        onClick={() => setEstBikeId(bike.id)}
-                        className={`p-2 rounded-xl border text-center transition cursor-pointer ${
-                          active
-                            ? 'bg-[#171B29] border-[#00E5FF] shadow-sm shadow-[#00E5FF]/20'
-                            : 'bg-[#090A0F] border-white/10 hover:border-white/25'
-                        }`}
-                      >
-                        <img
-                          src={bike.imageUrl}
-                          alt={bike.title}
-                          className="w-full h-11 object-cover rounded-lg mb-1.5 bg-black"
-                        />
-                        <p className="text-[9px] text-gray-400 font-bold">{bike.brand}</p>
-                        <p className="text-[10px] font-extrabold text-white truncate">
-                          {bike.title.replace(/\(.*?\)/g, '').trim()}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-white/10">
+              {/* 4종 기종 선택 카드 그리드 */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {step1Bikes.map((bike) => {
+                  const active = selectedBikeObj?.id === bike.id;
+                  return (
+                    <button
+                      key={bike.id}
+                      type="button"
+                      onClick={() => setEstBikeId(bike.id)}
+                      className={`p-3 rounded-2xl border text-left transition cursor-pointer flex flex-col justify-between ${
+                        active
+                          ? 'bg-[#171B29] border-[#00E5FF] shadow-lg shadow-[#00E5FF]/15'
+                          : 'bg-[#090A0F] border-white/10 hover:border-white/30'
+                      }`}
+                    >
+                      <div>
+                        <div className="relative rounded-xl overflow-hidden aspect-[16/10] mb-2.5 bg-black">
+                          <img
+                            src={bike.imageUrl}
+                            alt={bike.title}
+                            className="w-full h-full object-cover"
+                          />
+                          {active && (
+                            <span className="absolute top-2 right-2 px-2 py-0.5 rounded-full text-[10px] font-black bg-[#00E5FF] text-black">
+                              선택됨
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-gray-400 font-bold">{bike.brand}</p>
+                        <p className="text-xs sm:text-sm font-extrabold text-white mt-0.5">
+                          {bike.title}
+                        </p>
+                      </div>
+                      <p className="text-xs sm:text-sm font-black text-[#00E5FF] mt-2 pt-2 border-t border-white/10">
+                        기본 월 {(Number(bike.monthlyPrice) / 10000).toFixed(1)}만~
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* 확장 예정 슬롯 + 다음 단계 버튼 */}
+              <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-white/10">
+                <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={() => showToast('승용차 렌탈·승계 서비스는 오픈 준비중입니다.')}
+                    className="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-[#090A0F] border border-white/10 text-xs text-gray-400 font-bold cursor-pointer"
+                  >
+                    승용차 <span className="text-[10px] text-gray-500">(준비중)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => showToast('카라반·캠핑카 렌탈 서비스는 오픈 준비중입니다.')}
+                    className="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-[#090A0F] border border-white/10 text-xs text-gray-400 font-bold cursor-pointer"
+                  >
+                    카라반 <span className="text-[10px] text-gray-500">(준비중)</span>
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => showToast('승용차 렌탈·승계 서비스는 오픈 준비중입니다.')}
-                  className="py-1.5 px-1 rounded-lg bg-[#090A0F] border border-white/10 text-[10px] text-gray-400 font-bold cursor-pointer"
+                  onClick={handleGoNextStep}
+                  className="w-full sm:w-auto px-6 py-3 rounded-xl font-black text-xs sm:text-sm text-white bg-gradient-to-r from-[#7C3AED] to-[#00E5FF] flex items-center justify-center gap-2 cursor-pointer shadow-lg"
                 >
-                  승용차 <span className="text-[9px] text-gray-500">(준비중)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => showToast('카라반·캠핑카 렌탈 서비스는 오픈 준비중입니다.')}
-                  className="py-1.5 px-1 rounded-lg bg-[#090A0F] border border-white/10 text-[10px] text-gray-400 font-bold cursor-pointer"
-                >
-                  카라반 <span className="text-[9px] text-gray-500">(준비중)</span>
+                  <span>다음: STEP 02 주행 & 장비 세팅</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
               </div>
             </div>
+          )}
 
-            {/* STEP 02 */}
-            <div className="bg-[#11131B] border border-white/12 rounded-2xl p-3 flex flex-col justify-between space-y-2">
-              <div className="space-y-2">
+          {/* --------------- STEP 02: 주행 & 장비 세팅 선택 --------------- */}
+          {activeStep === 2 && (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-white/10">
+                <div>
+                  <span className="text-xs font-black text-[#38BDF8]">STEP 02 / 03</span>
+                  <h3 className="text-base sm:text-lg font-extrabold text-white">
+                    주행 목적 및 필수 장비 세팅을 선택하세요
+                  </h3>
+                </div>
+                <span className="text-xs text-gray-400">
+                  선택 기종: <strong className="text-white">{selectedBikeObj?.title}</strong>
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {[
-                  { key: 'commute', label: '출퇴근/레저 (순정)' },
-                  { key: 'deliveryPro', label: '배달 프로\n(탑박스+거치대 풀세팅)' },
-                  { key: 'evBattery', label: '전기 배터리 (무제한)' }
+                  {
+                    key: 'commute',
+                    label: '출퇴근/레저 (순정)',
+                    desc: '순정 상태 그대로 깔끔한 도심·레저 주행 세팅'
+                  },
+                  {
+                    key: 'deliveryPro',
+                    label: '배달 프로 (탑박스+거치대 풀세팅)',
+                    desc: '85L 알루미늄 탑박스 + 자석거치대 + 열선그립 포함'
+                  },
+                  {
+                    key: 'evBattery',
+                    label: '전기 배터리 (무제한)',
+                    desc: '전국 배터리 교환 스테이션 무제한 패스 옵션'
+                  }
                 ].map((item) => {
                   const isOn = estSettingToggles[item.key];
                   return (
@@ -1398,24 +1711,27 @@ export default function App() {
                           [item.key]: !prev[item.key]
                         }))
                       }
-                      className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 cursor-pointer transition ${
+                      className={`p-4 rounded-2xl border flex items-center justify-between gap-3 cursor-pointer transition ${
                         isOn
-                          ? 'bg-[#171B29] border-[#00E5FF]/50'
-                          : 'bg-[#090A0F] border-white/10'
+                          ? 'bg-[#171B29] border-[#00E5FF]/60 shadow-md'
+                          : 'bg-[#090A0F] border-white/10 hover:border-white/25'
                       }`}
                     >
-                      <span className="text-[11px] font-bold text-gray-100 whitespace-pre-line leading-tight">
-                        {item.label}
-                      </span>
+                      <div>
+                        <p className="text-xs sm:text-sm font-extrabold text-white">
+                          {item.label}
+                        </p>
+                        <p className="text-[11px] text-gray-400 mt-1">{item.desc}</p>
+                      </div>
                       <button
                         type="button"
-                        className={`w-9 h-5 rounded-full p-0.5 transition shrink-0 ${
+                        className={`w-11 h-6 rounded-full p-0.5 transition shrink-0 ${
                           isOn ? 'bg-[#00E5FF]' : 'bg-gray-700'
                         }`}
                       >
                         <div
-                          className={`w-4 h-4 rounded-full bg-white transition-transform ${
-                            isOn ? 'translate-x-4' : 'translate-x-0'
+                          className={`w-5 h-5 rounded-full bg-white transition-transform ${
+                            isOn ? 'translate-x-5' : 'translate-x-0'
                           }`}
                         />
                       </button>
@@ -1424,9 +1740,12 @@ export default function App() {
                 })}
               </div>
 
-              <div className="pt-1 border-t border-white/10">
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[10px] font-bold text-gray-400">특수출고 사양</span>
+              {/* 특수출고 원클릭 프리셋 */}
+              <div className="bg-[#090A0F] border border-white/10 rounded-2xl p-3.5">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="text-xs font-bold text-gray-300">
+                    특수출고 사양 원클릭 프리셋
+                  </span>
                   <button
                     type="button"
                     onClick={() =>
@@ -1435,23 +1754,23 @@ export default function App() {
                         expressShip: !prev.expressShip
                       }))
                     }
-                    className={`w-8 h-4 rounded-full p-0.5 transition cursor-pointer ${
+                    className={`w-9 h-5 rounded-full p-0.5 transition cursor-pointer ${
                       estSettingToggles.expressShip ? 'bg-[#7C3AED]' : 'bg-gray-700'
                     }`}
                   >
                     <div
-                      className={`w-3 h-3 rounded-full bg-white transition-transform ${
+                      className={`w-4 h-4 rounded-full bg-white transition-transform ${
                         estSettingToggles.expressShip ? 'translate-x-4' : 'translate-x-0'
                       }`}
                     />
                   </button>
                 </div>
 
-                <div className="grid grid-cols-3 gap-1">
+                <div className="grid grid-cols-3 gap-2">
                   {[
-                    { id: '순정', sub: '(순정)' },
-                    { id: '배달프로', sub: '(풀세팅)' },
-                    { id: '전기배터리', sub: '(무제한)' }
+                    { id: '순정', sub: '순정 출고 패키지' },
+                    { id: '배달프로', sub: '풀세팅 즉시출고' },
+                    { id: '전기배터리', sub: '무제한 교환형' }
                   ].map((chip) => (
                     <button
                       key={chip.id}
@@ -1465,354 +1784,413 @@ export default function App() {
                           expressShip: true
                         });
                       }}
-                      className={`py-1.5 px-1 rounded-lg border text-center cursor-pointer transition ${
+                      className={`py-2.5 px-2 rounded-xl border text-center cursor-pointer transition ${
                         estQuickTag === chip.id
                           ? 'bg-[#171B29] border-[#00E5FF] text-white'
-                          : 'bg-[#090A0F] border-white/10 text-gray-400'
+                          : 'bg-[#11131B] border-white/10 text-gray-400'
                       }`}
                     >
-                      <span className="block text-[9px] font-extrabold">{chip.id}</span>
-                      <span className="block text-[8px] text-gray-500">{chip.sub}</span>
+                      <span className="block text-xs font-extrabold">{chip.id}</span>
+                      <span className="block text-[10px] text-gray-400 mt-0.5">{chip.sub}</span>
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* 이전 / 다음 버튼 */}
+              <div className="pt-2 flex items-center justify-between gap-3 border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={handleGoPrevStep}
+                  className="px-5 py-3 rounded-xl font-bold text-xs sm:text-sm text-gray-200 bg-white/5 hover:bg-white/10 border border-white/15 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span>이전 (STEP 01)</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleGoNextStep}
+                  className="px-6 py-3 rounded-xl font-black text-xs sm:text-sm text-white bg-gradient-to-r from-[#3B82F6] to-[#00E5FF] flex items-center gap-2 cursor-pointer shadow-lg"
+                >
+                  <span>다음: STEP 03 계약 조건 및 정비</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
               </div>
             </div>
+          )}
 
-            {/* STEP 03 */}
-            <div className="bg-[#11131B] border border-white/12 rounded-2xl p-3 flex flex-col justify-between space-y-2.5">
-              <div>
-                <div className="flex items-center justify-between text-[10px] mb-1">
-                  <span className="font-bold text-gray-300">계약 기간</span>
-                  <span className="text-[#00E5FF] font-extrabold">{estMonths}개월</span>
+          {/* ------------- STEP 03: 계약 조건 및 정비 선택 ------------- */}
+          {activeStep === 3 && (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-white/10">
+                <div>
+                  <span className="text-xs font-black text-[#00E5FF]">STEP 03 / 03</span>
+                  <h3 className="text-base sm:text-lg font-extrabold text-white">
+                    계약 기간, 초기부담금 및 정비·보험 조건을 선택하세요
+                  </h3>
                 </div>
-                <div className="grid grid-cols-4 gap-1">
-                  {[3, 12, 24, 36].map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => setEstMonths(m)}
-                      className={`py-1 rounded-md text-[10px] font-extrabold border cursor-pointer ${
-                        estMonths === m
-                          ? 'bg-[#00E5FF]/20 border-[#00E5FF] text-[#00E5FF]'
-                          : 'bg-[#090A0F] border-white/10 text-gray-400'
-                      }`}
-                    >
-                      {m}개월
-                    </button>
-                  ))}
-                </div>
+                <span className="text-xs text-gray-400">
+                  {selectedBikeObj?.title} · <strong className="text-[#00E5FF]">{estQuickTag}</strong>
+                </span>
               </div>
 
-              <div>
-                <div className="flex items-center justify-between text-[10px] mb-1">
-                  <span className="font-bold text-gray-300">초기부담금</span>
-                  <span className="text-[#00E5FF] font-extrabold">
-                    {estDepositRate === 0 ? '0원 (무보증)' : `${estDepositRate}%`}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="bg-[#090A0F] border border-white/10 rounded-2xl p-3.5">
+                  <div className="flex items-center justify-between text-xs mb-2">
+                    <span className="font-bold text-gray-300">계약 기간</span>
+                    <span className="text-[#00E5FF] font-extrabold">{estMonths}개월</span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[3, 12, 24, 36].map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => setEstMonths(m)}
+                        className={`py-2 rounded-xl text-xs font-extrabold border cursor-pointer ${
+                          estMonths === m
+                            ? 'bg-[#00E5FF]/20 border-[#00E5FF] text-[#00E5FF]'
+                            : 'bg-[#11131B] border-white/10 text-gray-400'
+                        }`}
+                      >
+                        {m}개월
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-[#090A0F] border border-white/10 rounded-2xl p-3.5">
+                  <div className="flex items-center justify-between text-xs mb-2">
+                    <span className="font-bold text-gray-300">초기부담금</span>
+                    <span className="text-[#00E5FF] font-extrabold">
+                      {estDepositRate === 0 ? '0원 (무보증)' : `${estDepositRate}%`}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {[0, 10, 20, 30].map((rate) => (
+                      <button
+                        key={rate}
+                        type="button"
+                        onClick={() => setEstDepositRate(rate)}
+                        className={`py-2 rounded-xl text-xs font-extrabold border cursor-pointer ${
+                          estDepositRate === rate
+                            ? 'bg-[#7C3AED]/25 border-[#A855F7] text-white'
+                            : 'bg-[#11131B] border-white/10 text-gray-400'
+                        }`}
+                      >
+                        {rate === 0 ? '0원' : `${rate}%`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="bg-[#090A0F] border border-white/10 rounded-2xl p-3.5">
+                  <span className="block text-xs font-bold text-gray-300 mb-2">
+                    정비 패키지
                   </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {['미포함', '기본 정비', '프로 소모품'].map((pkg) => (
+                      <button
+                        key={pkg}
+                        type="button"
+                        onClick={() => setEstMaintLevel(pkg)}
+                        className={`py-2 px-2 rounded-xl text-xs font-extrabold border cursor-pointer ${
+                          estMaintLevel === pkg
+                            ? 'bg-[#171B29] border-[#00E5FF] text-white'
+                            : 'bg-[#11131B] border-white/10 text-gray-400'
+                        }`}
+                      >
+                        {pkg}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="grid grid-cols-4 gap-1">
-                  {[0, 10, 20, 30].map((rate) => (
-                    <button
-                      key={rate}
-                      type="button"
-                      onClick={() => setEstDepositRate(rate)}
-                      className={`py-1 rounded-md text-[10px] font-extrabold border cursor-pointer ${
-                        estDepositRate === rate
-                          ? 'bg-[#7C3AED]/25 border-[#A855F7] text-white'
-                          : 'bg-[#090A0F] border-white/10 text-gray-400'
-                      }`}
-                    >
-                      {rate === 0 ? '0원' : `${rate}%`}
-                    </button>
-                  ))}
+
+                <div className="bg-[#090A0F] border border-white/10 rounded-2xl p-3.5">
+                  <span className="block text-xs font-bold text-gray-300 mb-2">
+                    보험 범위 <span className="text-[10px] text-gray-500">(가정용 / 배달용 / 유상운송)</span>
+                  </span>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {['가정용', '배달용', '유상운송'].map((ins) => (
+                      <button
+                        key={ins}
+                        type="button"
+                        onClick={() => setEstInsuranceType(ins)}
+                        className={`py-2 px-2 rounded-xl text-xs font-extrabold border cursor-pointer ${
+                          estInsuranceType === ins
+                            ? 'bg-[#171B29] border-[#00E5FF] text-white'
+                            : 'bg-[#11131B] border-white/10 text-gray-400'
+                        }`}
+                      >
+                        {ins}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
-              <div>
-                <span className="block text-[10px] font-bold text-gray-300 mb-1">
-                  정비 패키지
+              {/* 이전 버튼 */}
+              <div className="pt-2 flex items-center justify-between border-t border-white/10">
+                <button
+                  type="button"
+                  onClick={handleGoPrevStep}
+                  className="px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-gray-200 bg-white/5 hover:bg-white/10 border border-white/15 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span>이전 (STEP 02)</span>
+                </button>
+                <span className="text-[11px] text-gray-400">
+                  모든 단계 설정이 완료되었습니다. 아래 버튼으로 즉시 견적을 신청하세요.
                 </span>
-                <div className="grid grid-cols-3 gap-1">
-                  {['미포함', '기본 정비', '프로 소모품'].map((pkg) => (
-                    <button
-                      key={pkg}
-                      type="button"
-                      onClick={() => setEstMaintLevel(pkg)}
-                      className={`py-1.5 px-1 rounded-md text-[9px] font-extrabold border cursor-pointer ${
-                        estMaintLevel === pkg
-                          ? 'bg-[#171B29] border-[#00E5FF] text-white'
-                          : 'bg-[#090A0F] border-white/10 text-gray-400'
-                      }`}
-                    >
-                      {pkg}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div>
-                <span className="block text-[10px] font-bold text-gray-300 mb-1">
-                  보험 범위 <span className="text-[9px] text-gray-500">(가정용 / 배달용 / 유상운송)</span>
-                </span>
-                <div className="grid grid-cols-3 gap-1">
-                  {['가정용', '배달용', '유상운송'].map((ins) => (
-                    <button
-                      key={ins}
-                      type="button"
-                      onClick={() => setEstInsuranceType(ins)}
-                      className={`py-1.5 px-1 rounded-md text-[10px] font-extrabold border cursor-pointer ${
-                        estInsuranceType === ins
-                          ? 'bg-[#171B29] border-[#00E5FF] text-white'
-                          : 'bg-[#090A0F] border-white/10 text-gray-400'
-                      }`}
-                    >
-                      {ins}
-                    </button>
-                  ))}
-                </div>
               </div>
             </div>
-          </div>
+          )}
+        </div>
 
-          <div className="mt-2.5 bg-[#11131B] border border-white/15 rounded-2xl p-3 text-center">
-            <p className="text-xs sm:text-sm font-extrabold text-gray-200 mb-2">
+        {/* 실시간 산출 예상 월 렌탈료 바 & 무심사 즉시 견적 CTA */}
+        <div className="mt-3 bg-[#11131B] border border-white/15 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <div className="text-center sm:text-left">
+            <p className="text-xs sm:text-sm font-extrabold text-gray-200">
               예상 월 렌탈료 :{' '}
-              <span className="text-lg sm:text-2xl font-black text-[#00E5FF]">
+              <span className="text-xl sm:text-2xl font-black text-[#00E5FF]">
                 {calculatedMonthly.toLocaleString()}원~
-              </span>{' '}
-              <span className="text-[11px] text-gray-400 font-normal">
-                (보증금 {estDepositRate === 0 ? '0원' : `${estDepositRate}%`} · {selectedBikeObj?.title.replace(/\(.*?\)/g, '').trim()})
               </span>
             </p>
+            <p className="text-[11px] text-gray-400 mt-0.5">
+              {selectedBikeObj?.title.replace(/\(.*?\)/g, '').trim()} · {estQuickTag} · {estMonths}개월 · 보증금 {estDepositRate === 0 ? '0원' : `${estDepositRate}%`} · {estInsuranceType}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setEstSubmitted(false);
+              setEstApplyModalOpen(true);
+            }}
+            className="w-full sm:w-auto sm:min-w-[280px] py-3.5 px-6 rounded-xl font-black text-xs sm:text-sm text-white bg-gradient-to-r from-[#8B5CF6] via-[#3B82F6] to-[#00E5FF] hover:opacity-95 transition shadow-lg shadow-[#7C3AED]/30 cursor-pointer"
+          >
+            무심사 즉시 견적 & 신청하기 ⚡
+          </button>
+        </div>
+      </section>
+
+      {/* 5. 플랫폼 카테고리 메뉴 (화면 전체 풀-와이드) */}
+      <section className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-4">
+        <h2 className="text-sm sm:text-base font-black text-white mb-3">
+          플랫폼 카테고리 메뉴
+        </h2>
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+          {[
+            { id: '전체', label: '전체 👑', icon: Sparkles },
+            { id: '신차렌탈', label: '신차렌탈', icon: Bike },
+            { id: '중고렌탈', label: '중고렌탈', icon: ShieldCheck },
+            { id: '전기바이크', label: '전기바이크', icon: Zap },
+            { id: '카라반', label: '카라반/캠핑카', icon: Compass, coming: true },
+            { id: '안심승계', label: '안심승계', icon: RefreshCw }
+          ].map((cat) => {
+            const IconComp = cat.icon;
+            const isSelected = selectedCircleCat === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  if (cat.coming) {
+                    showToast('카라반/캠핑카 카테고리는 추후 확장 오픈 예정입니다.');
+                    return;
+                  }
+                  if (cat.id === '안심승계') {
+                    document
+                      .getElementById('transfer-section')
+                      ?.scrollIntoView({ behavior: 'smooth' });
+                    return;
+                  }
+                  setSelectedCircleCat(cat.id);
+                  document
+                    .getElementById('compare-section')
+                    ?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="flex flex-col items-center gap-2 py-2 cursor-pointer group"
+              >
+                <div
+                  className={`w-14 h-14 sm:w-16 sm:h-16 rounded-full flex items-center justify-center transition ${
+                    isSelected
+                      ? 'bg-[#171A26] border-2 border-[#00E5FF] shadow-[0_0_15px_rgba(0,229,255,0.35)]'
+                      : 'bg-[#12141D] border border-[#7C3AED]/45 group-hover:border-[#00E5FF]/70 shadow-[0_0_12px_rgba(124,58,237,0.2)]'
+                  }`}
+                >
+                  <IconComp
+                    className={`w-6 h-6 ${
+                      isSelected ? 'text-[#00E5FF]' : 'text-[#38BDF8]'
+                    }`}
+                  />
+                </div>
+                <span
+                  className={`text-xs font-bold whitespace-nowrap ${
+                    isSelected ? 'text-[#00E5FF]' : 'text-gray-300'
+                  }`}
+                >
+                  {cat.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* 6. 실시간 매물 비교 (화면 전체 풀-와이드 그리드) */}
+      <section id="compare-section" className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-4">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm sm:text-base font-black text-white">실시간 매물 비교</h2>
+          <div className="flex items-center gap-1.5">
+            <span className="px-2.5 py-0.5 rounded bg-white/5 border border-white/10 text-[11px] text-gray-400">
+              신차·중고렌탈
+            </span>
             <button
-              type="button"
-              onClick={() => {
-                setEstSubmitted(false);
-                setEstApplyModalOpen(true);
-              }}
-              className="w-full py-3 rounded-xl font-black text-xs sm:text-sm text-white bg-gradient-to-r from-[#8B5CF6] via-[#3B82F6] to-[#00E5FF] hover:opacity-95 transition shadow-lg shadow-[#7C3AED]/30 cursor-pointer"
+              onClick={() => showToast('승용차·카라반 매물은 순차 확장 오픈됩니다.')}
+              className="px-2.5 py-0.5 rounded bg-white/5 border border-white/10 text-[11px] text-gray-500 cursor-pointer"
             >
-              무심사 즉시 견적 & 신청하기 ⚡
+              카라반 예고
             </button>
           </div>
-        </section>
+        </div>
 
-        {/* 5. 플랫폼 카테고리 메뉴 */}
-        <section className="px-4 py-3">
-          <h2 className="text-sm sm:text-base font-black text-white mb-3">
-            플랫폼 카테고리 메뉴
-          </h2>
-          <div className="flex items-center justify-between gap-3 overflow-x-auto no-scrollbar pb-1">
-            {[
-              { id: '전체', label: '전체 👑', icon: Sparkles },
-              { id: '신차렌탈', label: '신차렌탈', icon: Bike },
-              { id: '중고렌탈', label: '중고렌탈', icon: ShieldCheck },
-              { id: '전기바이크', label: '전기바이크', icon: Zap },
-              { id: '카라반', label: '카라반/캠핑카', icon: Compass, coming: true },
-              { id: '안심승계', label: '안심승계', icon: RefreshCw }
-            ].map((cat) => {
-              const IconComp = cat.icon;
-              const isSelected = selectedCircleCat === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    if (cat.coming) {
-                      showToast('카라반/캠핑카 카테고리는 추후 확장 오픈 예정입니다.');
-                      return;
-                    }
-                    if (cat.id === '안심승계') {
-                      document
-                        .getElementById('transfer-section')
-                        ?.scrollIntoView({ behavior: 'smooth' });
-                      return;
-                    }
-                    setSelectedCircleCat(cat.id);
-                    document
-                      .getElementById('compare-section')
-                      ?.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  className="flex flex-col items-center gap-1.5 shrink-0 cursor-pointer group"
-                >
-                  <div
-                    className={`w-13 h-13 sm:w-14 sm:h-14 rounded-full flex items-center justify-center transition ${
-                      isSelected
-                        ? 'bg-[#171A26] border-2 border-[#00E5FF] shadow-[0_0_15px_rgba(0,229,255,0.35)]'
-                        : 'bg-[#12141D] border border-[#7C3AED]/45 group-hover:border-[#00E5FF]/70 shadow-[0_0_12px_rgba(124,58,237,0.2)]'
-                    }`}
-                  >
-                    <IconComp
-                      className={`w-5 h-5 ${
-                        isSelected ? 'text-[#00E5FF]' : 'text-[#38BDF8]'
-                      }`}
-                    />
-                  </div>
-                  <span
-                    className={`text-[11px] font-bold whitespace-nowrap ${
-                      isSelected ? 'text-[#00E5FF]' : 'text-gray-300'
-                    }`}
-                  >
-                    {cat.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+        <div className="flex items-center gap-2 mb-3.5">
+          {['#인기', '#무보증금', '#즉시출고'].map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              onClick={() => setCompareFilterTag(tag)}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer ${
+                compareFilterTag === tag
+                  ? 'bg-[#262A3B] text-white border border-white/25'
+                  : 'bg-[#12141D] text-gray-400 border border-white/10'
+              }`}
+            >
+              {tag}
+            </button>
+          ))}
+        </div>
 
-        {/* 6. 실시간 매물 비교 */}
-        <section id="compare-section" className="px-4 py-3">
-          <div className="flex items-center justify-between mb-2.5">
-            <h2 className="text-sm sm:text-base font-black text-white">실시간 매물 비교</h2>
-            <div className="flex items-center gap-1.5">
-              <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] text-gray-400">
-                신차·중고렌탈
-              </span>
-              <button
-                onClick={() => showToast('승용차·카라반 매물은 순차 확장 오픈됩니다.')}
-                className="px-2 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] text-gray-500 cursor-pointer"
-              >
-                카라반 예고
-              </button>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+          {compareProducts.map((item) => (
+            <div
+              key={item.id}
+              onClick={() => setSelectedProductModal(item)}
+              className="bg-[#12141D] border border-white/10 hover:border-[#00E5FF]/50 rounded-2xl p-3 cursor-pointer transition group flex flex-col justify-between"
+            >
+              <div>
+                <div className="bg-white rounded-xl aspect-[16/11] overflow-hidden mb-2.5 p-1">
+                  <img
+                    src={item.imageUrl}
+                    alt={item.title}
+                    className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-500"
+                  />
+                </div>
+                <p className="text-[10px] text-gray-400 font-bold">{item.brand}</p>
+                <h3 className="text-xs sm:text-sm font-extrabold text-white truncate">
+                  {item.title}
+                </h3>
+              </div>
+
+              <div className="flex items-center justify-between gap-1 mt-2.5 pt-2 border-t border-white/10">
+                <span className="text-xs sm:text-sm font-black text-gray-200">
+                  월 {(Number(item.monthlyPrice) / 10000).toFixed(1)}만~
+                </span>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black text-white bg-gradient-to-r from-[#7C3AED] to-[#3B82F6]">
+                  월 렌탈료
+                </span>
+              </div>
             </div>
-          </div>
+          ))}
+        </div>
+      </section>
 
-          <div className="flex items-center gap-1.5 mb-3">
-            {['#인기', '#무보증금', '#즉시출고'].map((tag) => (
-              <button
-                key={tag}
-                type="button"
-                onClick={() => setCompareFilterTag(tag)}
-                className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
-                  compareFilterTag === tag
-                    ? 'bg-[#262A3B] text-white border border-white/25'
-                    : 'bg-[#12141D] text-gray-400 border border-white/10'
-                }`}
-              >
-                {tag}
-              </button>
-            ))}
-          </div>
+      {/* 7. 안심 승계 마켓 (화면 전체 풀-와이드) */}
+      <section id="transfer-section" className="w-full max-w-[1440px] mx-auto px-4 sm:px-8 py-5">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm sm:text-base font-black text-white">안심 승계 마켓</h2>
+          <span className="text-xs text-gray-400">위약금 없는 1:1 안전 승계</span>
+        </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            {compareProducts.map((item) => (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-stretch">
+          <div className="lg:col-span-7 space-y-2.5">
+            {transferProducts.slice(0, 2).map((item) => (
               <div
                 key={item.id}
                 onClick={() => setSelectedProductModal(item)}
-                className="bg-[#12141D] border border-white/10 hover:border-[#00E5FF]/50 rounded-2xl p-2.5 cursor-pointer transition group flex flex-col justify-between"
+                className="bg-[#12141D] border border-white/10 hover:border-[#00E5FF]/50 rounded-2xl p-3.5 flex items-center justify-between gap-3 cursor-pointer transition"
               >
-                <div>
-                  <div className="bg-white rounded-xl aspect-[16/11] overflow-hidden mb-2 p-1">
-                    <img
-                      src={item.imageUrl}
-                      alt={item.title}
-                      className="w-full h-full object-cover rounded-lg group-hover:scale-105 transition-transform duration-500"
-                    />
+                <div className="min-w-0">
+                  <h3 className="text-xs sm:text-sm font-extrabold text-white truncate">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs font-black text-[#00E5FF] mt-1 flex items-center gap-1">
+                    <Award className="w-3.5 h-3.5" />
+                    승계 지원금 {(Number(item.supportBonus) / 10000).toLocaleString()}만원
+                    <span className="text-[11px] text-gray-400 font-normal">
+                      · 잔여 {item.remainingMonths}개월
+                    </span>
+                  </p>
+                  <div className="flex items-center gap-1.5 mt-2">
+                    {(item.tags || ['승계대기', '무심사']).map((t, i) => (
+                      <span
+                        key={i}
+                        className="px-2 py-0.5 rounded bg-white/5 text-[10px] text-gray-400"
+                      >
+                        #{t}
+                      </span>
+                    ))}
                   </div>
-                  <h3 className="text-xs font-extrabold text-white truncate">{item.title}</h3>
                 </div>
 
-                <div className="flex items-center justify-between gap-1 mt-2 pt-1.5 border-t border-white/10">
-                  <span className="text-[11px] font-black text-gray-200">
-                    월 {(Number(item.monthlyPrice) / 10000).toFixed(1)}만~
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[9px] font-black text-white bg-gradient-to-r from-[#7C3AED] to-[#3B82F6]">
-                    월 렌탈료
-                  </span>
-                </div>
+                <span className="px-3 py-1.5 rounded-full text-xs font-black text-white bg-gradient-to-r from-[#7C3AED] to-[#2563EB] shrink-0">
+                  월 {(Number(item.monthlyPrice) / 10000).toFixed(1)}만
+                </span>
               </div>
             ))}
           </div>
-        </section>
 
-        {/* 7. 안심 승계 마켓 */}
-        <section id="transfer-section" className="px-4 py-4">
-          <div className="flex items-center justify-between mb-2.5">
-            <h2 className="text-sm sm:text-base font-black text-white">안심 승계 마켓</h2>
-            <span className="text-[11px] text-gray-400">위약금 없는 1:1 안전 승계</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-stretch">
-            <div className="sm:col-span-7 space-y-2">
-              {transferProducts.slice(0, 2).map((item) => (
-                <div
-                  key={item.id}
-                  onClick={() => setSelectedProductModal(item)}
-                  className="bg-[#12141D] border border-white/10 hover:border-[#00E5FF]/50 rounded-2xl p-3 flex items-center justify-between gap-2.5 cursor-pointer transition"
-                >
-                  <div className="min-w-0">
-                    <h3 className="text-xs sm:text-sm font-extrabold text-white truncate">
-                      {item.title}
-                    </h3>
-                    <p className="text-xs font-black text-[#00E5FF] mt-0.5 flex items-center gap-1">
-                      <Award className="w-3.5 h-3.5" />
-                      승계 지원금 {(Number(item.supportBonus) / 10000).toLocaleString()}만원
-                      <span className="text-[10px] text-gray-400 font-normal">
-                        · 잔여 {item.remainingMonths}개월
-                      </span>
-                    </p>
-                    <div className="flex items-center gap-1 mt-1.5">
-                      {(item.tags || ['승계대기', '무심사']).map((t, i) => (
-                        <span
-                          key={i}
-                          className="px-2 py-0.5 rounded bg-white/5 text-[10px] text-gray-400"
-                        >
-                          #{t}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-black text-white bg-gradient-to-r from-[#7C3AED] to-[#2563EB] shrink-0">
-                    월 {(Number(item.monthlyPrice) / 10000).toFixed(1)}만
-                  </span>
-                </div>
-              ))}
+          <button
+            type="button"
+            onClick={() => setTransferModalOpen(true)}
+            className="lg:col-span-5 relative rounded-2xl p-5 text-left bg-gradient-to-br from-[#7C3AED] via-[#3B82F6] to-[#00E5FF] flex flex-col justify-between overflow-hidden cursor-pointer hover:opacity-95 transition shadow-lg shadow-[#7C3AED]/25 min-h-[130px]"
+          >
+            <div className="relative z-10 max-w-[75%]">
+              <p className="text-sm sm:text-base font-black text-white leading-snug">
+                내 차/바이크 보낼 때
+                <br />
+                승계 지원 서비스 이용하기
+              </p>
+              <span className="inline-flex items-center gap-1 mt-2.5 text-xs font-extrabold text-white/90 bg-black/25 px-3 py-1 rounded-full">
+                간편 승계 등록 <ArrowRight className="w-3.5 h-3.5" />
+              </span>
             </div>
+            <Bike className="absolute -bottom-2 -right-2 w-24 h-24 text-white/25 rotate-[-10deg]" />
+          </button>
+        </div>
+      </section>
 
-            <button
-              type="button"
-              onClick={() => setTransferModalOpen(true)}
-              className="sm:col-span-5 relative rounded-2xl p-4 text-left bg-gradient-to-br from-[#7C3AED] via-[#3B82F6] to-[#00E5FF] flex flex-col justify-between overflow-hidden cursor-pointer hover:opacity-95 transition shadow-lg shadow-[#7C3AED]/25 min-h-[120px]"
-            >
-              <div className="relative z-10 max-w-[75%]">
-                <p className="text-sm sm:text-base font-black text-white leading-snug">
-                  내 차/바이크 보낼 때
-                  <br />
-                  승계 지원 서비스 이용하기
-                </p>
-                <span className="inline-flex items-center gap-1 mt-2 text-[11px] font-extrabold text-white/90 bg-black/25 px-2.5 py-1 rounded-full">
-                  간편 승계 등록 <ArrowRight className="w-3 h-3" />
-                </span>
-              </div>
-              <Bike className="absolute -bottom-2 -right-2 w-20 h-20 text-white/25 rotate-[-10deg]" />
-            </button>
-          </div>
-        </section>
+      {/* 8. 하단 푸터 (풀-와이드) */}
+      <footer
+        id="footer"
+        className="w-full mt-6 pt-8 pb-10 px-4 border-t border-white/10 text-center bg-[#08090D]"
+      >
+        <p className="text-xs text-gray-500">Partnership & Customer support</p>
+        <p className="text-base sm:text-lg font-extrabold text-gray-200 mt-0.5 mb-4">
+          고객센터 1588-0000
+        </p>
+        <div className="flex justify-center mb-2">
+          <GoingOnLogo size="sm" />
+        </div>
+        <p className="text-[11px] text-gray-600">
+          Copyright © 2026 GOING ON. All rights reserved. (리스 상품 미취급 · 순수 렌탈/승계 플랫폼)
+        </p>
+      </footer>
 
-        {/* 8. 하단 푸터 */}
-        <footer
-          id="footer"
-          className="mt-4 pt-6 pb-8 px-4 border-t border-white/10 text-center bg-[#08090D]"
-        >
-          <p className="text-[11px] text-gray-500">Partnership & Customer support</p>
-          <p className="text-sm sm:text-base font-extrabold text-gray-200 mt-0.5 mb-4">
-            고객센터 1588-0000
-          </p>
-          <div className="flex justify-center mb-2">
-            <GoingOnLogo size="sm" />
-          </div>
-          <p className="text-[10px] text-gray-600">
-            Copyright © 2026 GOING ON. All rights reserved. (리스 상품 미취급 · 순수 렌탈/승계 플랫폼)
-          </p>
-        </footer>
-      </div>
-
-      {/* 9. 하단 고정 5개 탭 네비게이션 바 */}
-      <nav className="fixed bottom-0 left-0 right-0 z-40 bg-[#0B0D13]/95 backdrop-blur-xl border-t border-white/10">
-        <div className="max-w-3xl mx-auto grid grid-cols-5 items-center h-15">
+      {/* 9. 하단 고정 5개 탭 네비게이션 바 (풀-와이드) */}
+      <nav className="fixed bottom-0 left-0 right-0 z-40 w-full bg-[#0B0D13]/95 backdrop-blur-xl border-t border-white/10">
+        <div className="max-w-[1440px] mx-auto grid grid-cols-5 items-center h-15">
           {[
             { id: '홈', icon: Home, target: 'top' },
             { id: '렌탈 상품', icon: ShoppingBag, target: 'compare-section' },
@@ -1845,7 +2223,7 @@ export default function App() {
                 }`}
               >
                 <IconComp className="w-4 h-4" />
-                <span className="text-[10px] font-extrabold">{nav.id}</span>
+                <span className="text-[10px] sm:text-xs font-extrabold">{nav.id}</span>
               </button>
             );
           })}
@@ -1916,6 +2294,10 @@ export default function App() {
               <div className="flex justify-between">
                 <span className="text-gray-400">선택 기종</span>
                 <span className="font-bold text-white">{selectedBikeObj?.title}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-gray-400">주행 / 장비 세팅</span>
+                <span className="font-bold text-white">{estQuickTag}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-gray-400">계약 기간 / 보증금</span>
@@ -2003,6 +2385,7 @@ export default function App() {
               <button
                 onClick={() => {
                   setEstBikeId(selectedProductModal.id);
+                  setActiveStep(1);
                   setSelectedProductModal(null);
                   document
                     .getElementById('estimate-section')
